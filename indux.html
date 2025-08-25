@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KanrarPedia</title>
+<style>
+:root {
+    --primary:#4285f4;
+    --bg:#f8f9fa;
+    --card:#ffffff;
+    --text:#333;
+}
+body {
+    font-family: 'Segoe UI', sans-serif;
+    margin:0; padding:0;
+    background:var(--bg);
+    color:var(--text);
+}
+header {
+    text-align:center;
+    padding:50px 20px 20px;
+}
+h1 {
+    font-size:2.5rem;
+    font-weight:600;
+    color:var(--primary);
+    margin-bottom:20px;
+}
+.search-box {
+    display:flex;
+    justify-content:center;
+    margin:20px 0 40px;
+}
+input[type=text]{
+    width:400px; max-width:90%;
+    padding:12px 20px;
+    border-radius:30px 0 0 30px;
+    border:1px solid #ccc;
+    font-size:1rem;
+    outline:none;
+}
+button{
+    padding:12px 20px;
+    border-radius:0 30px 30px 0;
+    border:1px solid #ccc;
+    background:var(--primary);
+    color:white;
+    font-size:1rem;
+    cursor:pointer;
+}
+button:hover{ background:#3367d6; }
+.results, .article {
+    width:90%; max-width:800px;
+    margin:30px auto;
+}
+.section-title {
+    font-size:1.5rem;
+    margin-bottom:15px;
+    color:#222;
+}
+.result-item{
+    background:var(--card);
+    padding:15px 20px;
+    margin-bottom:15px;
+    border-radius:12px;
+    box-shadow:0 3px 6px rgba(0,0,0,0.08);
+    transition:transform 0.2s;
+}
+.result-item:hover{ transform:translateY(-2px); }
+.result-item a{
+    font-size:1.2rem;
+    color:var(--primary);
+    text-decoration:none;
+    font-weight:600;
+}
+.result-item p{ color:#555; margin-top:6px; }
+.article{
+    background:var(--card);
+    padding:25px;
+    border-radius:15px;
+    box-shadow:0 3px 6px rgba(0,0,0,0.1);
+}
+.article h2{ color:var(--primary); margin-top:0; }
+.article a{ color:var(--primary); text-decoration:none; }
+.back-btn{
+    display:inline-block;
+    margin-top:15px;
+    color:var(--primary);
+    cursor:pointer;
+    font-weight:500;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>KanrarPedia</h1>
+    <div class="search-box">
+        <input type="text" id="searchQuery" placeholder="Search articles...">
+        <button onclick="performSearch()">Search</button>
+    </div>
+</header>
+
+<div class="results" id="results">
+    <h2 class="section-title">📌 Featured Articles</h2>
+    <div id="featured"></div>
+</div>
+
+<div class="article" id="article" style="display:none;"></div>
+
+<script>
+// Featured topics to show on homepage
+const featuredTopics = ["Pakistan", "India", "Cricket", "JavaScript", "HTML", "CSS", "Internet", "Computer", "Islamabad", "Karachi"];
+
+// Load featured articles on page load
+window.onload = () => {
+    loadFeaturedArticles();
+};
+
+async function loadFeaturedArticles() {
+    const container = document.getElementById('featured');
+    container.innerHTML = "";
+    for (let topic of featuredTopics) {
+        const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.title) {
+            const div = document.createElement('div');
+            div.className = "result-item";
+            div.innerHTML = `
+                <a href="#" onclick="showArticle('${data.title.replace(/'/g,"\\'")}')">${data.title}</a>
+                <p>${data.extract ? data.extract.substring(0,120) : "No description available"}...</p>
+            `;
+            container.appendChild(div);
+        }
+    }
+}
+
+// Perform search
+async function performSearch() {
+    const query = document.getElementById('searchQuery').value.trim();
+    const resultsDiv = document.getElementById('results');
+    const articleDiv = document.getElementById('article');
+    resultsDiv.innerHTML = "";
+    articleDiv.style.display = "none";
+
+    if (!query) {
+        resultsDiv.innerHTML = "<p>Please enter a search term!</p>";
+        return;
+    }
+
+    const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.query.search.length === 0) {
+        resultsDiv.innerHTML = `<p>No articles found for "<strong>${query}</strong>"</p>`;
+        return;
+    }
+
+    data.query.search.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'result-item';
+        div.innerHTML = `
+            <a href="#" onclick="showArticle('${item.title.replace(/'/g, "\\'")}')">${item.title}</a>
+            <p>${item.snippet}...</p>`;
+        resultsDiv.appendChild(div);
+    });
+}
+
+// Show article
+async function showArticle(title) {
+    const resultsDiv = document.getElementById('results');
+    const articleDiv = document.getElementById('article');
+    resultsDiv.innerHTML = "";
+
+    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    articleDiv.style.display = "block";
+    articleDiv.innerHTML = `
+        <h2>${data.title}</h2>
+        <p>${data.extract}</p>
+        <a href="${data.content_urls.desktop.page}" target="_blank"> </a><br>
+        <span class="back-btn" onclick="backToFeatured()">← Back</span>`;
+}
+
+function backToFeatured() {
+    document.getElementById('article').style.display = 'none';
+    loadFeaturedArticles();
+}
+</script>
+
+</body>
+</html>
